@@ -140,6 +140,15 @@ void config_save() {
 	json_encode_bool("pixel_snap", g_config->pixel_snap);
 	json_encode_bool("large_asset_previews", g_config->large_asset_previews);
 	json_encode_bool("tooltips", g_config->tooltips);
+	json_encode_string("export_preset", g_config->export_preset);
+	json_encode_i32("export_format", g_config->export_format);
+	json_encode_f32("export_quality", g_config->export_quality);
+	json_encode_i32("export_layers", g_config->export_layers);
+	json_encode_i32("export_destination", g_config->export_destination);
+	json_encode_bool("export_padding", g_config->export_padding);
+	json_encode_bool("export_create_material", g_config->export_create_material);
+	json_encode_i32("export_mesh_format", g_config->export_mesh_format);
+	json_encode_bool("export_mesh_embed_textures", g_config->export_mesh_embed_textures);
 	char *config_json = json_encode_end();
 
 	buffer_t *buffer = sys_string_to_buffer(config_json);
@@ -296,6 +305,15 @@ config_t *config_create_default() {
 	c->neural_res    = 512;
 	c->console_model = CONSOLE_MODEL_QWEN;
 	c->tools         = TOOLS_PAINT;
+	c->export_preset              = "generic";
+	c->export_format              = TEXTURE_LDR_FORMAT_PNG;
+	c->export_quality             = 100.0;
+	c->export_layers              = EXPORT_MODE_VISIBLE;
+	c->export_destination         = EXPORT_DESTINATION_DISK;
+	c->export_padding             = false;
+	c->export_create_material     = false;
+	c->export_mesh_format         = MESH_FORMAT_OBJ;
+	c->export_mesh_embed_textures = false;
 	return c;
 }
 
@@ -398,13 +416,36 @@ config_t *config_from_map_to_config(any_map_t *old) {
 	c->pixel_snap            = armpack_map_get_i32(old, "pixel_snap") > 0;
 	c->large_asset_previews  = armpack_map_get_i32(old, "large_asset_previews") > 0;
 	c->tooltips              = armpack_map_get_i32(old, "tooltips") > 0;
+	c->export_preset              = string_copy(any_map_get(old, "export_preset"));
+	c->export_format              = armpack_map_get_i32(old, "export_format");
+	c->export_quality             = armpack_map_get_f32(old, "export_quality");
+	c->export_layers              = armpack_map_get_i32(old, "export_layers");
+	c->export_destination         = armpack_map_get_i32(old, "export_destination");
+	c->export_padding             = armpack_map_get_i32(old, "export_padding") > 0;
+	c->export_create_material     = armpack_map_get_i32(old, "export_create_material") > 0;
+	c->export_mesh_format         = armpack_map_get_i32(old, "export_mesh_format");
+	c->export_mesh_embed_textures = armpack_map_get_i32(old, "export_mesh_embed_textures") > 0;
 	return c;
+}
+
+config_t *config_from_version_4(any_map_t *old) {
+	config_t *def = config_create_default();
+	any_map_set(old, "export_preset", def->export_preset);
+	armpack_map_set_i32(old, "export_format", def->export_format);
+	armpack_map_set_f32(old, "export_quality", def->export_quality);
+	armpack_map_set_i32(old, "export_layers", def->export_layers);
+	armpack_map_set_i32(old, "export_destination", def->export_destination);
+	armpack_map_set_i32(old, "export_padding", def->export_padding);
+	armpack_map_set_i32(old, "export_create_material", def->export_create_material);
+	armpack_map_set_i32(old, "export_mesh_format", def->export_mesh_format);
+	armpack_map_set_i32(old, "export_mesh_embed_textures", def->export_mesh_embed_textures);
+	return config_from_map_to_config(old);
 }
 
 config_t *config_from_version_3(any_map_t *old) {
 	config_t *def = config_create_default();
 	armpack_map_set_i32(old, "tooltips", def->tooltips);
-	return config_from_map_to_config(old);
+	return config_from_version_4(old);
 }
 
 config_t *config_from_version_2(any_map_t *old) {
@@ -441,6 +482,7 @@ config_t *config_from_old(char *s) {
 	    config_from_version_1,
 	    config_from_version_2,
 	    config_from_version_3,
+	    config_from_version_4,
 	};
 	for (i32 v = sizeof(fns) / sizeof(fns[0]) - 1; v >= 0; --v) {
 		if (config_is_version(s, i32_to_string(v + 1))) {

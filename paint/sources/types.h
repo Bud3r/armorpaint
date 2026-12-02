@@ -232,6 +232,15 @@ typedef struct config {
 	bool                 pixel_snap;
 	bool                 large_asset_previews;
 	bool                 tooltips;
+	char                *export_preset; // Last used export settings
+	i32                  export_format;
+	f32                  export_quality;
+	i32                  export_layers;
+	i32                  export_destination;
+	bool                 export_padding;
+	bool                 export_create_material;
+	i32                  export_mesh_format;
+	bool                 export_mesh_embed_textures;
 } config_t;
 
 typedef struct slot_material {

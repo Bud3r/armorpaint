@@ -156,6 +156,7 @@ void                   box_export_show_material();
 void                   box_export_show_brush();
 void                   box_export_show_player();
 void                   box_export_fetch_presets();
+i32                    box_export_last_preset_index();
 void                   box_export_parse_preset();
 void                   import_blend_mesh_ui();
 void                   import_blend_mesh_run(char *path, bool replace_existing);

@@ -40,6 +40,29 @@ void box_export_tab_export_textures_on_next_frame(void *_) {
 	layers_set_bits();
 }
 
+static bool box_export_settings_changed = false;
+
+static void box_export_save_settings() {
+	if (!box_export_settings_changed || g_ui->input_down) {
+		return; // Sliders save once released
+	}
+	box_export_settings_changed           = false;
+	g_config->export_format              = g_context->format_type;
+	g_config->export_quality             = g_context->format_quality;
+	g_config->export_destination         = g_context->layers_destination;
+	g_config->export_padding             = g_context->export_padding;
+	g_config->export_create_material     = g_context->bake_create_material;
+	g_config->export_mesh_format         = g_context->export_mesh_format;
+	g_config->export_mesh_embed_textures = g_context->export_mesh_embed_textures;
+	config_save();
+}
+
+static void box_export_track_change() {
+	if (ui_item_changed()) {
+		box_export_settings_changed = true;
+	}
+}
+
 void box_export_tab_export_textures(char *title, bool bake_material) {
 	bool tab_vertical = g_config->touch_ui;
 	if (ui_tab(&box_export_tab, title, tab_vertical, -1, false)) {
@@ -107,6 +130,7 @@ void box_export_tab_export_textures(char *title, bool bake_material) {
 			    },
 			    2);
 			ui_combo((int *)&g_context->format_type, format_combo, tr("Format"), true, UI_ALIGN_LEFT, true);
+			box_export_track_change();
 		}
 		else {
 			string_array_t *format_combo = any_array_create_from_raw_tmp(
@@ -120,6 +144,7 @@ void box_export_tab_export_textures(char *title, bool bake_material) {
 		g_ui->enabled = g_context->format_type == TEXTURE_LDR_FORMAT_JPG && base_bits == TEXTURE_BITS_BITS8;
 
 		ui_slider(&g_context->format_quality, tr("Quality"), 0.0, 100.0, true, 1, true, UI_ALIGN_RIGHT, true);
+		box_export_track_change();
 
 		g_ui->enabled = true;
 
@@ -134,6 +159,11 @@ void box_export_tab_export_textures(char *title, bool bake_material) {
 		    },
 		    4);
 		ui_combo((int *)&g_context->layers_export, layers_export_combo, tr("Layers"), true, UI_ALIGN_LEFT, true);
+		if (ui_item_changed()) {
+			// Only a choice made here; "Export Selected" from the layers tab is a one-off
+			g_config->export_layers     = g_context->layers_export;
+			box_export_settings_changed = true;
+		}
 		g_ui->enabled = true;
 
 		ui_combo(&box_export_preset_index, box_export_files, tr("Preset"), true, UI_ALIGN_LEFT, true);
@@ -150,12 +180,16 @@ void box_export_tab_export_textures(char *title, bool bake_material) {
 		    },
 		    2);
 		ui_combo((int *)&g_context->layers_destination, layers_destination_combo, tr("Destination"), true, UI_ALIGN_LEFT, true);
+		box_export_track_change();
 
 		ui_check(&g_context->export_padding, tr("Padding"), "");
+		box_export_track_change();
 
 		if (bake_material) {
 			ui_check(&g_context->bake_create_material, tr("Create Baked Material"), "");
+			box_export_track_change();
 		}
+		box_export_save_settings();
 
 		ui_row2();
 		if (ui_icon_button(tr("Cancel"), ICON_CLOSE, UI_ALIGN_CENTER)) {
@@ -236,6 +270,11 @@ void box_export_fetch_presets() {
 	}
 }
 
+i32 box_export_last_preset_index() {
+	i32 i = string_array_index_of(box_export_files, g_config->export_preset);
+	return i >= 0 ? i : string_array_index_of(box_export_files, "generic");
+}
+
 void box_export_tab_presets_import(char *path) {
 	path = string_copy(to_lower_case(path));
 	if (ends_with(path, ".json")) {
@@ -281,8 +320,13 @@ void box_export_parse_preset() {
 	buffer_t *blob = NULL;
 	char     *file = NULL;
 	if (box_export_preset_index >= 0 && box_export_preset_index < box_export_files->length) {
-		file = string("export_presets/%s.json", box_export_files->buffer[box_export_preset_index]);
-		blob = data_get_blob(file);
+		char *name = box_export_files->buffer[box_export_preset_index];
+		file       = string("export_presets/%s.json", name);
+		blob       = data_get_blob(file);
+		if (!string_equals(name, g_config->export_preset)) {
+			g_config->export_preset = string_copy(name);
+			config_save();
+		}
 	}
 	if (blob == NULL) {
 		box_export_preset = json_parse(box_export_preset_template);
@@ -463,6 +507,7 @@ void box_export_tab_export_mesh(i32 *tab) {
 #endif
 
 		ui_combo((int *)&g_context->export_mesh_format, export_mesh_format_combo, tr("Format"), true, UI_ALIGN_LEFT, true);
+		box_export_track_change();
 
 		string_array_t *ar = any_array_create_from_raw(
 		    (void *[]){
@@ -497,7 +542,9 @@ void box_export_tab_export_mesh(i32 *tab) {
 
 		if (g_context->export_mesh_format == MESH_FORMAT_GLB) {
 			ui_check(&g_context->export_mesh_embed_textures, tr("Embed Textures"), "");
+			box_export_track_change();
 		}
+		box_export_save_settings();
 
 		ui_row2();
 		if (ui_icon_button(tr("Cancel"), ICON_CLOSE, UI_ALIGN_CENTER)) {
@@ -513,7 +560,7 @@ void box_export_tab_export_mesh(i32 *tab) {
 void box_export_show_textures_box() {
 	if (box_export_files == NULL) {
 		box_export_fetch_presets();
-		box_export_preset_index = string_array_index_of(box_export_files, "generic");
+		box_export_preset_index = box_export_last_preset_index();
 	}
 	if (box_export_preset == NULL) {
 		box_export_parse_preset();
@@ -535,7 +582,7 @@ void box_export_show_textures() {
 void box_export_show_bake_material_box() {
 	if (box_export_files == NULL) {
 		box_export_fetch_presets();
-		box_export_preset_index = string_array_index_of(box_export_files, "generic");
+		box_export_preset_index = box_export_last_preset_index();
 	}
 	if (box_export_preset == NULL) {
 		box_export_parse_preset();

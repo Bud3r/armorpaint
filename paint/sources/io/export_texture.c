@@ -700,7 +700,7 @@ void export_texture_run(char *path, bool bake_material) {
 	// Exporting without opening the export box
 	if (box_export_files == NULL) {
 		box_export_fetch_presets();
-		i32 i                   = string_array_index_of(box_export_files, "generic");
+		i32 i                   = box_export_last_preset_index();
 		box_export_preset_index = i > 0 ? i : 0;
 	}
 	if (box_export_preset == NULL) {

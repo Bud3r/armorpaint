@@ -284,8 +284,9 @@ void _kickstart() {
 	    (void *[]){
 	        "base_r", "base_g", "base_b", "height", "metal",  "nor_r",  "nor_g",  "nor_g_directx", "nor_b",  "occ", "opac", "rough",
 	        "smooth", "emis",   "subs",   "diff_r", "diff_g", "diff_b", "spec_r", "spec_g",        "spec_b", "0.0", "1.0",
+	        "emis_r", "emis_g", "emis_b",
 	    },
-	    23);
+	    26);
 
 	box_export_color_spaces = any_array_create_from_raw(
 	    (void *[]){

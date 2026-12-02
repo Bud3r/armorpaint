@@ -187,6 +187,19 @@ static void export_texture_extract_channel(buffer_t *from, i32 from_channel, buf
 	}
 }
 
+// Emitted color: base color where the pixel is flagged emissive (matid % 3 == 1), black elsewhere
+static void export_texture_compute_emission_channel(buffer_t *from_albedo, buffer_t *from_nor, i32 albedo_channel, buffer_t *to, i32 to_channel, i32 bits,
+                                                    bool linear) {
+	i32 count = _export_texture_pixel_count(to, bits);
+	for (i32 i = 0; i < count; ++i) {
+		i32 id = math_floor(_export_texture_get_value(from_nor, i, 3, bits) * 255.0 + 0.5);
+		_export_texture_set_value(to, i, to_channel, bits, id % 3 == 1 ? _export_texture_get_value(from_albedo, i, albedo_channel, bits) : 0.0);
+	}
+	if (!linear) {
+		export_texture_to_srgb(to, to_channel, bits);
+	}
+}
+
 static void export_texture_compute_diff_spec_channel(buffer_t *from_albedo, buffer_t *from_pack, i32 albedo_channel, buffer_t *to, i32 to_channel, i32 bits,
                                                      bool linear, bool is_specular) {
 	i32 metal_channel = 2;
@@ -405,12 +418,14 @@ static void export_texture_run_layers(char *path, slot_layer_t_array_t *layers, 
 			char *c = t->channels->buffer[i];
 			if ((string_equals(c, "base_r") || string_equals(c, "base_g") || string_equals(c, "base_b") || string_equals(c, "opac") ||
 			     string_equals(c, "diff_r") || string_equals(c, "diff_g") || string_equals(c, "diff_b") || string_equals(c, "spec_r") ||
-			     string_equals(c, "spec_g") || string_equals(c, "spec_b")) &&
+			     string_equals(c, "spec_g") || string_equals(c, "spec_b") || string_equals(c, "emis_r") || string_equals(c, "emis_g") ||
+			     string_equals(c, "emis_b")) &&
 			    pixpaint == NULL) {
 				pixpaint = gpu_get_texture_pixels(texpaint);
 			}
 			if ((string_equals(c, "nor_r") || string_equals(c, "nor_g") || string_equals(c, "nor_g_directx") || string_equals(c, "nor_b") ||
-			     string_equals(c, "emis") || string_equals(c, "subs")) &&
+			     string_equals(c, "emis") || string_equals(c, "subs") || string_equals(c, "emis_r") || string_equals(c, "emis_g") ||
+			     string_equals(c, "emis_b")) &&
 			    pixpaint_nor == NULL) {
 				pixpaint_nor = gpu_get_texture_pixels(texpaint_nor);
 			}
@@ -503,6 +518,10 @@ static void export_texture_run_layers(char *path, slot_layer_t_array_t *layers, 
 				}
 				else if (string_equals(c, "emis")) {
 					export_texture_extract_channel(pixpaint_nor, 3, pix, i, 3, 1, bits, string_equals(t->color_space, "linear"));
+				}
+				else if (string_equals(c, "emis_r") || string_equals(c, "emis_g") || string_equals(c, "emis_b")) {
+					i32 channel = string_equals(c, "emis_r") ? 0 : string_equals(c, "emis_g") ? 1 : 2;
+					export_texture_compute_emission_channel(pixpaint, pixpaint_nor, channel, pix, i, bits, string_equals(t->color_space, "linear"));
 				}
 				else if (string_equals(c, "subs")) {
 					export_texture_extract_channel(pixpaint_nor, 3, pix, i, 3, 2, bits, string_equals(t->color_space, "linear"));

@@ -543,6 +543,11 @@ void slot_layer_resize_and_set_bits(slot_layer_t *raw) {
 		srt->height          = res_y;
 		srt->_image          = raw->texpaint_sculpt;
 	}
+
+	// Deleted textures are only freed at the end of the frame; resizing every layer
+	// in one frame would hold the old and new copies of all of them at once
+	gpu_execute_and_wait();
+	gpu_cleanup();
 }
 
 void slot_layer_to_fill_layer_on_next_frame(void *_) {

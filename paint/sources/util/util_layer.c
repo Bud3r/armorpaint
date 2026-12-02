@@ -89,9 +89,13 @@ void layers_init() {
 void layers_resize() {
 	if (config_get_texture_res_x() >= 8192 || config_get_texture_res_y() >= 8192) { // Save memory for >=8k
 		g_config->undo_steps = config_get_texture_res_x() == 8192 ? 4 : 1;
-		while (history_undo_layers->length > g_config->undo_steps) {
-			slot_layer_t *l = array_pop(history_undo_layers);
-			sys_notify_on_next_frame(&slot_layer_unload, l);
+		if (history_undo_layers->length > g_config->undo_steps) {
+			while (history_undo_layers->length > g_config->undo_steps) {
+				slot_layer_unload(array_pop(history_undo_layers));
+			}
+			history_reset();
+			gpu_execute_and_wait();
+			gpu_cleanup();
 		}
 	}
 	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
